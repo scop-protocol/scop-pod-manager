@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "ci-${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  validate-and-test:
+    name: validate-and-test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout scop-pod-manager
+        uses: actions/checkout@v4
+        with:
+          path: scop-pod-manager
+          fetch-depth: 0
+
+      - name: Checkout sibling scop-spec (read-only schemas & vectors)
+        uses: actions/checkout@v4
+        with:
+          repository: scop-protocol/scop-spec
+          path: scop-spec
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: scop-pod-manager/package-lock.json
+
+      - name: Install dependencies
+        working-directory: scop-pod-manager
+        run: npm ci
+
+      - name: Typecheck
+        working-directory: scop-pod-manager
+        run: npm run typecheck
+
+      - name: Build
+        working-directory: scop-pod-manager
+        run: npm run build
+
+      - name: Run unit & schema tests
+        working-directory: scop-pod-manager
+        run: npm test
+
+      - name: Verify DCO Signed-off-by trailers on pull request commits
+        if: github.event_name == 'pull_request'
+        working-directory: scop-pod-manager
+        run: |
+          set -euo pipefail
+          BASE="${{ github.event.pull_request.base.sha }}"
+          HEAD="${{ github.event.pull_request.head.sha }}"
+          MISSING=0
+          for sha in $(git rev-list --no-merges "${BASE}..${HEAD}"); do
+            if ! git log -1 --format='%(trailers:key=Signed-off-by,valueonly)' "$sha" | grep -qE '.+'; then
+              echo "::error::Commit $sha is missing a DCO 'Signed-off-by:' trailer (use 'git commit -s')"
+              MISSING=1
+            fi
+          done
+          if [ "$MISSING" -ne 0 ]; then
+            exit 1
+          fi
+

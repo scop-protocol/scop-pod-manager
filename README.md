@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./public/scop-icon.svg" alt="SCOP Logo" width="72" height="72" />
+</p>
+
 # SCOP Pod Manager
 
 [![Protocol](https://img.shields.io/badge/SCOP-v1.1.0-4f8cff?style=flat-square)](https://w3id.org/scop/)

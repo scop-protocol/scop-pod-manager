@@ -14,3 +14,4 @@ This repository (`scop-protocol/scop-pod-manager`) is a browser-based Solid web 
   - Never introduce an Address Registration Server (ARS). Discovery is strictly via WebID RDF (`https://w3id.org/scop/ns#gatekeeper`) or `/.well-known/scop`.
   - Enforce `guestDevicePolicy.allowPersistentStorage === false` and `inboundRouting.defaultTier === "Unknown"`.
   - All commits must include a `Signed-off-by:` trailer (`git commit -s`).
+

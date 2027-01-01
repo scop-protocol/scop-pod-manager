@@ -9,6 +9,7 @@ import {
   createDefaultGatekeeperPolicy,
   createDefaultSocialProjection,
   derivePodRootFromWebId,
+  listContainerResources,
   loadGatekeeperPolicy,
   loadSocialProjection,
   loadWebIdProfile,
@@ -68,6 +69,25 @@ export function App() {
   const [webIdProfile, setWebIdProfile] = useState<WebIdScopProfile | null>(null);
   const [gkUriInput, setGkUriInput] = useState("https://gk.sergio.example/scop/access");
   const [socialActorsInput, setSocialActorsInput] = useState("");
+  const [podFiles, setPodFiles] = useState<string[]>([]);
+
+  async function refreshPodBrowser(targetRoot: string, fetchFn: typeof fetch) {
+    const base = targetRoot.endsWith("/") ? targetRoot : `${targetRoot}/`;
+    const collected: string[] = [];
+    try {
+      const profileItems = await listContainerResources(`${base}profile/`, fetchFn);
+      collected.push(...profileItems);
+    } catch {
+      // /profile/ may not exist or be readable yet
+    }
+    try {
+      const projItems = await listContainerResources(`${base}profile/projections/`, fetchFn);
+      collected.push(...projItems);
+    } catch {
+      // /profile/projections/ may not exist yet
+    }
+    setPodFiles(collected);
+  }
 
   useEffect(() => {
     void (async () => {
@@ -77,17 +97,27 @@ export function App() {
         if (session.info.isLoggedIn && session.info.webId) {
           setIsLoggedIn(true);
           setWebId(session.info.webId);
-          const derivedRoot = derivePodRootFromWebId(session.info.webId);
-          setPodRoot(derivedRoot);
+          let resolvedRoot = derivePodRootFromWebId(session.info.webId);
+          setPodRoot(resolvedRoot);
           try {
             const profile = await loadWebIdProfile(session.info.webId, session.fetch);
             setWebIdProfile(profile);
-            if (profile.podRoots[0]) setPodRoot(profile.podRoots[0]);
+            if (profile.podRoots[0]) {
+              resolvedRoot = profile.podRoots[0];
+              setPodRoot(resolvedRoot);
+            }
             if (profile.gatekeeperUris[0]) setGkUriInput(profile.gatekeeperUris[0]);
             setSocialActorsInput(joinLines(profile.linkedSocialActors));
           } catch {
             // Profile might not be readable yet; keep derived root
           }
+          try {
+            const { policy: loaded } = await loadGatekeeperPolicy(resolvedRoot, session.fetch);
+            setPolicy(loaded);
+          } catch {
+            // gatekeeper.json may not exist yet
+          }
+          await refreshPodBrowser(resolvedRoot, session.fetch);
         }
       } catch (err) {
         setStatusMsg({
@@ -128,11 +158,15 @@ export function App() {
     try {
       const { policy: loaded } = await loadGatekeeperPolicy(podRoot, activeFetch);
       setPolicy(loaded);
+      await refreshPodBrowser(podRoot, activeFetch);
       setStatusMsg({ kind: "ok", text: `Loaded gatekeeper.json from ${podRoot}` });
     } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to load gatekeeper.json.";
       setStatusMsg({
         kind: "err",
-        text: err instanceof Error ? err.message : "Failed to load gatekeeper.json.",
+        text: msg.includes("401") && !isLoggedIn
+          ? "401 Unauthorized — Sign in with Solid-OIDC first to read private Pod resources."
+          : msg,
       });
     } finally {
       setBusy(false);
@@ -144,6 +178,7 @@ export function App() {
     setStatusMsg(null);
     try {
       await saveGatekeeperPolicy(podRoot, policy, activeFetch);
+      await refreshPodBrowser(podRoot, activeFetch);
       setStatusMsg({ kind: "ok", text: `Saved validated gatekeeper.json to ${podRoot}` });
     } catch (err) {
       setStatusMsg({
@@ -236,12 +271,16 @@ export function App() {
   return (
     <div className="container">
       <header className="header">
-        <div className="title">
-          <h1>SCOP Solid Pod Manager</h1>
-          <p>
-            Manage <code>/profile/gatekeeper.json</code>, <code>/profile/projections/*.json</code>,
-            and <code>scop:gatekeeper</code> WebID triples (SCOP v1.1).
-          </p>
+        <div className="title" style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          <img src="/scop-icon.svg" alt="SCOP Logo" width={44} height={44} />
+          <div>
+            <h1>SCOP Solid Pod Manager</h1>
+            <p>
+              Manage <code>/profile/gatekeeper.json</code>,{" "}
+              <code>/profile/projections/*.json</code>, and <code>scop:gatekeeper</code> WebID
+              triples (SCOP v1.1).
+            </p>
+          </div>
         </div>
         <div>
           {isLoggedIn ? (
@@ -289,6 +328,27 @@ export function App() {
             />
           </div>
         </div>
+        {podFiles.length > 0 ? (
+          <div style={{ marginTop: 12 }}>
+            <label>Pod Profile Resources ({podFiles.length})</label>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+              {podFiles.map((fileUrl) => (
+                <code
+                  key={fileUrl}
+                  style={{
+                    background: "var(--surface-2)",
+                    border: "1px solid var(--border)",
+                    borderRadius: 6,
+                    padding: "4px 8px",
+                    fontSize: "0.78rem",
+                  }}
+                >
+                  {fileUrl}
+                </code>
+              ))}
+            </div>
+          </div>
+        ) : null}
       </section>
 
       {statusMsg ? (
@@ -676,3 +736,4 @@ export function App() {
     </div>
   );
 }
+

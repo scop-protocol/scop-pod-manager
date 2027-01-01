@@ -1,5 +1,6 @@
 import {
   addUrl,
+  getContainedResourceUrlAll,
   getIriAll,
   getPodUrlAll,
   getSolidDataset,
@@ -194,6 +195,15 @@ export async function saveSocialProjection(
   }
 }
 
+export async function listContainerResources(
+  containerUrl: string,
+  fetchFn: typeof fetch
+): Promise<string[]> {
+  const normalized = containerUrl.endsWith("/") ? containerUrl : `${containerUrl}/`;
+  const dataset = await getSolidDataset(normalized, { fetch: fetchFn });
+  return getContainedResourceUrlAll(dataset);
+}
+
 export async function loadWebIdProfile(
   webid: string,
   fetchFn: typeof fetch
@@ -255,3 +265,4 @@ export async function saveWebIdScopLinks(
   await saveSolidDatasetAt(docUrl, updatedDataset, { fetch: fetchFn });
   return loadWebIdProfile(webid, fetchFn);
 }
+

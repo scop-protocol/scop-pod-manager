@@ -75,3 +75,4 @@ export interface WebIdScopProfile {
   gatekeeperUris: string[];
   linkedSocialActors: string[];
 }
+
