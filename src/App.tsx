@@ -271,12 +271,16 @@ export function App() {
   return (
     <div className="container">
       <header className="header">
-        <div className="title">
-          <h1>SCOP Solid Pod Manager</h1>
-          <p>
-            Manage <code>/profile/gatekeeper.json</code>, <code>/profile/projections/*.json</code>,
-            and <code>scop:gatekeeper</code> WebID triples (SCOP v1.1).
-          </p>
+        <div className="title" style={{ display: "flex", alignItems: "center", gap: 14 }}>
+          <img src="/scop-icon.svg" alt="SCOP Logo" width={44} height={44} />
+          <div>
+            <h1>SCOP Solid Pod Manager</h1>
+            <p>
+              Manage <code>/profile/gatekeeper.json</code>,{" "}
+              <code>/profile/projections/*.json</code>, and <code>scop:gatekeeper</code> WebID
+              triples (SCOP v1.1).
+            </p>
+          </div>
         </div>
         <div>
           {isLoggedIn ? (

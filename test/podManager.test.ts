@@ -106,3 +106,4 @@ describe("SCOP Pod Manager Validators & Service", () => {
     expect(loadedProj.plugin).toBe("activitypub-bridge");
   });
 });
+
